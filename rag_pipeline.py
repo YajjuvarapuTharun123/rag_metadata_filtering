@@ -25,36 +25,6 @@ CRITICAL INSTRUCTIONS:
 5. DO NOT hallucinate. DO NOT try to be helpful if the context is irrelevant to the question.
 """
 
-# ─── Parse chapter number from user query ─────────────────────────────────────
-def extract_chapter_num(query: str) -> int | None:
-    """
-    Detect if the user is asking about a specific chapter.
-    "chapter 1", "chapter one", "ch 3", "first chapter" → int
-    """
-    word_to_num = {
-        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-        "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-        "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
-        "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
-    }
-    q = query.lower()
-
-    # "chapter 3" / "ch 3" / "chapter3"
-    m = re.search(r'\bch(?:apter)?\s*(\d+)\b', q)
-    if m:
-        return int(m.group(1))
-
-    # "chapter one" / "chapter first"
-    m = re.search(r'\bch(?:apter)?\s+([a-z]+)\b', q)
-    if m and m.group(1) in word_to_num:
-        return word_to_num[m.group(1)]
-
-    # standalone ordinal/number word near "chapter"
-    for word, num in word_to_num.items():
-        if word in q.split():
-            return num
-
-    return None
 
 def build_prompt(query, class_num, subject, chunks):
     blocks = []
@@ -79,25 +49,15 @@ def ask(
     query: str,
     class_filter: int,
     subject_filter: str = "science",
-    chapter_num_filter: int | None = None,
     top_k: int = 6,
-    auto_detect_chapter: bool = True,
 ) -> dict:
     """
     Full RAG with strict class isolation.
-    auto_detect_chapter: if True, parses chapter number from query automatically.
     """
-    # Auto-detect chapter from query if not explicitly provided
-    if auto_detect_chapter and chapter_num_filter is None:
-        chapter_num_filter = extract_chapter_num(query)
-        if chapter_num_filter:
-            print(f"[INFO] Auto-detected chapter {chapter_num_filter} from query.")
-
     chunks = search(
         query=query,
         class_filter=class_filter,
         subject_filter=subject_filter,
-        chapter_num_filter=chapter_num_filter,
         top_k=top_k,
     )
 
@@ -112,8 +72,7 @@ def ask(
 
     if not chunks:
         return {
-            "answer":  f"No content found for Class {class_filter} {subject_filter}"
-                       + (f" Chapter {chapter_num_filter}" if chapter_num_filter else "") + ".",
+            "answer":  f"No content found for Class {class_filter} {subject_filter}.",
             "sources": [],
             "query":   query,
             "class":   class_filter,
@@ -145,14 +104,12 @@ def ask(
         "query":             query,
         "class":             class_filter,
         "subject":           subject_filter,
-        "chapter_detected":  chapter_num_filter,
     }
 
 
 def _print_result(r: dict):
     print("\n" + "="*65)
-    print(f"[CLASS] Class {r['class']} | {r['subject'].title()}"
-          + (f" | Chapter {r['chapter_detected']}" if r.get('chapter_detected') else ""))
+    print(f"[CLASS] Class {r['class']} | {r['subject'].title()}")
     print(f"[QUERY] {r['query']}")
     print("-" * 65)
     print(f"[ANSWER] {r['answer']}")

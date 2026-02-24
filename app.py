@@ -13,11 +13,9 @@ with st.sidebar:
     st.header("🔎 Filters")
     class_filter   = st.selectbox("Class", [8, 10], index=1)
     subject_filter = st.selectbox("Subject", ["science", "maths", "social_science", "english"])
-    chapter_num    = st.number_input("Chapter number (0 = all chapters)", min_value=0, max_value=20, value=0)
     top_k          = st.slider("Top-K chunks", 3, 10, 6)
     st.divider()
-    st.success(f"🔒 Locked to: Class **{class_filter}** | **{subject_filter}**"
-               + (f" | Chapter **{chapter_num}**" if chapter_num > 0 else ""))
+    st.success(f"🔒 Locked to: Class **{class_filter}** | **{subject_filter}**")
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -37,9 +35,7 @@ if prompt := st.chat_input("Ask anything from your textbook…"):
                 query=prompt,
                 class_filter=class_filter,
                 subject_filter=subject_filter,
-                chapter_num_filter=int(chapter_num) if chapter_num > 0 else None,
                 top_k=top_k,
-                auto_detect_chapter=True,
             )
         st.markdown(result["answer"])
 

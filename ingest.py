@@ -32,38 +32,7 @@ openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 client        = weaviate.connect_to_local(host="localhost", port=8080)
 print(f"✅  Weaviate ready: {client.is_ready()}")
 
-# ─── Filename → chapter metadata ─────────────────────────────────────────────
-def parse_chapter_num(filename: str) -> int:
-    """
-    Extract chapter number from filename.
-    jesc101.pdf  → 1       (NCERT pattern: last 2 digits before ext = chapter)
-    chapter_3_light.pdf → 3
-    ch04.pdf → 4
-    Falls back to 0 if not found.
-    """
-    stem = os.path.splitext(filename)[0].lower()
 
-    # Pattern: word 'chapter' followed by number
-    m = re.search(r'chapter[_\-\s]*(\d+)', stem)
-    if m:
-        return int(m.group(1))
-
-    # NCERT style: letters + class_digits + chapter_digits  e.g. jesc110 → ch 10
-    # typically last 2 digits are chapter
-    m = re.search(r'[a-z]+\d{2}(\d{2})$', stem)
-    if m:
-        return int(m.group(1))
-
-    # any trailing digits
-    m = re.search(r'(\d+)$', stem)
-    if m:
-        return int(m.group(1))
-
-    return 0
-
-def chapter_label(filename: str) -> str:
-    num = parse_chapter_num(filename)
-    return f"chapter_{num}" if num else os.path.splitext(filename)[0]
 
 # ─── Schema ───────────────────────────────────────────────────────────────────
 def get_existing_dim() -> int | None:
@@ -98,8 +67,6 @@ def create_schema():
             Property(name="text",        data_type=DataType.TEXT),
             Property(name="class_num",   data_type=DataType.INT),
             Property(name="subject",     data_type=DataType.TEXT),
-            Property(name="chapter",     data_type=DataType.TEXT),   # "chapter_1"
-            Property(name="chapter_num", data_type=DataType.INT),    # 1  ← for filtering
             Property(name="source_file", data_type=DataType.TEXT),
             Property(name="page_number", data_type=DataType.INT),
             Property(name="chunk_index", data_type=DataType.INT),
@@ -147,8 +114,6 @@ def ingest_all():
 
             for pdf_file in tqdm(pdf_files, desc="   PDFs"):
                 pdf_path    = os.path.join(subject_path, pdf_file)
-                chapter     = chapter_label(pdf_file)
-                chapter_num = parse_chapter_num(pdf_file)
 
                 # Build chunk list WITH page numbers
                 pages  = extract_pages(pdf_path)
@@ -173,8 +138,6 @@ def ingest_all():
                                     "text":        text,
                                     "class_num":   class_num,
                                     "subject":     subject,
-                                    "chapter":     chapter,
-                                    "chapter_num": chapter_num,
                                     "source_file": pdf_file,
                                     "page_number": pg,
                                     "chunk_index": i + j,
@@ -191,8 +154,8 @@ def ingest_all():
         p   = o.properties
         key = (p["class_num"], p["source_file"])
         if key not in seen:
-            seen[key] = p["chapter"]
-            print(f"  Class {p['class_num']} | {p['source_file']:20s} → {p['chapter']}")
+            seen[key] = p["source_file"]
+            print(f"  Class {p['class_num']} | {p['source_file']:20s} → Indexed successfully")
 
 if __name__ == "__main__":
     try:
