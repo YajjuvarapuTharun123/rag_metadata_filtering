@@ -29,11 +29,12 @@ def search(
     query: str,
     class_filter: int,
     subject_filter: str = "science",
+    chapter_num_filter: int | None = None,
     top_k: int = 6,
 ) -> list[dict]:
     """
     Semantic search with STRICT metadata filters.
-    ONLY returns chunks from the specified class + subject.
+    ONLY returns chunks from the specified class + subject (+ optional chapter).
     """
     vector = _embed_query(query)
 
@@ -42,6 +43,8 @@ def search(
         Filter.by_property("class_num").equal(class_filter)
         & Filter.by_property("subject").equal(subject_filter)
     )
+    if chapter_num_filter is not None:
+        filters = filters & Filter.by_property("chapter_num").equal(chapter_num_filter)
 
     wv = _get_weaviate()
     try:
